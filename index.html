@@ -119,7 +119,6 @@
       <button id="loginBtn">登入並叫出 QR Code</button>
 
       <hr />
-      <div class="hint" id="builtinHint"></div>
 
       <label for="csvFiles">選填：匯入多份 CSV 表格（teachers / courses / exams）</label>
       <div class="file-box">
@@ -175,7 +174,6 @@
     const cardInput = document.getElementById('cardInput');
     const loginView = document.getElementById('loginView');
     const resultView = document.getElementById('resultView');
-    const builtinHint = document.getElementById('builtinHint');
 
     function norm(val) {
       return String(val ?? '').replace(/^\uFEFF/, '').trim();
@@ -192,11 +190,6 @@
     function showMsg(text, isSuccess = false) {
       msgBox.textContent = text;
       msgBox.className = 'alert show' + (isSuccess ? ' info' : '');
-    }
-
-    function renderHint() {
-      const list = state.teachers.map(t => `${t.teacher_id}（${t.name}）`).join('、');
-      builtinHint.textContent = `內建／目前卡號（${state.teachers.length} 筆）：${list || '無'}`;
     }
 
     function parseCSV(text) {
@@ -274,7 +267,6 @@
         }
       }
 
-      renderHint();
       if (loaded.length) {
         showMsg(`已更新：${loaded.join('、')}`, true);
       } else {
@@ -350,8 +342,6 @@
       cardInput.value = '';
       cardInput.focus();
     });
-
-    renderHint();
   </script>
 </body>
 </html>
