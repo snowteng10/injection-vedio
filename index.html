@@ -33,7 +33,6 @@
       margin-bottom: 14px;
     }
     button {
-      width: 100%;
       padding: 13px;
       border: 0;
       border-radius: 10px;
@@ -43,12 +42,32 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .hint { color: #4b5563; font-size: 14px; margin: 16px 0; }
+    .btn-primary {
+      width: 100%;
+    }
+    .toolbar {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 14px;
+    }
+    .btn-ghost {
+      width: auto;
+      padding: 8px 14px;
+      font-size: 14px;
+      background: #eef2ff;
+      color: #1d4ed8;
+      border-radius: 8px;
+    }
     .import-box {
+      display: none;
       border: 1px solid #e5e7eb;
       border-radius: 12px;
       padding: 14px;
-      margin-top: 8px;
+      margin-top: 10px;
+      background: #f9fafb;
+    }
+    .import-box.open {
+      display: block;
     }
     #status { margin-top: 12px; font-size: 14px; color: #1f2937; }
     #qr-list {
@@ -63,8 +82,64 @@
       padding: 14px;
       text-align: center;
       background: #fafafa;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
     }
-    .qr-card p { margin: 0 0 10px; font-weight: 600; }
+    .qr-card p { margin: 0; font-weight: 600; }
+    .btn-zoom {
+      width: 100%;
+      padding: 8px 12px;
+      font-size: 14px;
+      background: #0f766e;
+      border-radius: 8px;
+    }
+
+    /* 螢幕放大彈窗 */
+    .zoom-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 1000;
+    }
+    .zoom-modal.open {
+      display: flex;
+    }
+    .zoom-content {
+      background: #fff;
+      border-radius: 20px;
+      padding: 28px;
+      max-width: 90vw;
+      max-height: 92vh;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .zoom-title {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 700;
+    }
+    .zoom-img {
+      width: min(62vh, 520px);
+      height: min(62vh, 520px);
+      object-fit: contain;
+    }
+    .btn-close {
+      width: auto;
+      padding: 10px 24px;
+      font-size: 16px;
+      background: #374151;
+      border-radius: 10px;
+    }
   </style>
 </head>
 <body>
@@ -74,20 +149,33 @@
 
     <form id="login-form">
       <label for="teacher-id">教師卡號（支援 USB 讀卡機自動 Enter）</label>
-      <input id="teacher-id" type="text" placeholder="例如：T1001" autocomplete="off" required />
-      <button type="submit">登入並叫出 QR Code</button>
+      <input id="teacher-id" type="text" placeholder="請輸入或刷卡讀取卡號" autocomplete="off" required />
+      <button type="submit" class="btn-primary">登入並叫出 QR Code</button>
     </form>
 
-    <p class="hint">內建測試卡號：<strong>T1001</strong>（王大明）、<strong>T1002</strong>（林小華）</p>
-
-    <div class="import-box">
-      <label for="csv-input">選填：匯入多份 CSV 表格 (teachers / courses / exams)</label>
-      <input id="csv-input" type="file" accept=".csv,text/csv" multiple />
-      <div id="status">尚未匯入自訂 CSV，目前使用內建測試資料。</div>
+    <div class="toolbar">
+      <button type="button" id="toggle-csv-btn" class="btn-ghost" aria-expanded="false" aria-controls="csv-panel">
+        匯入 CSV
+      </button>
     </div>
 
+    <div id="csv-panel" class="import-box">
+      <label for="csv-input">選填：匯入多份 CSV 表格 (teachers / courses / exams)</label>
+      <input id="csv-input" type="file" accept=".csv,text/csv" multiple />
+    </div>
+
+    <div id="status">請輸入或刷卡登入教師卡號。</div>
     <div id="qr-list"></div>
   </main>
+
+  <!-- QR Code 放大檢視彈窗 -->
+  <div id="zoom-modal" class="zoom-modal" role="dialog" aria-modal="true" aria-labelledby="zoom-title">
+    <div class="zoom-content">
+      <p id="zoom-title" class="zoom-title"></p>
+      <img id="zoom-img" class="zoom-img" alt="放大的 QR Code" />
+      <button type="button" id="close-zoom-btn" class="btn-close">關閉放大（Esc）</button>
+    </div>
+  </div>
 
   <script>
     // 預設資料（可被匯入的 CSV 覆蓋）
@@ -108,6 +196,43 @@
         { exam_id: "E04", course_id: "C201", teacher_id: "T1002", exam_title: "期中測驗" },
       ],
     };
+
+    // CSV 區塊隱藏/展開控制
+    const toggleCsvBtn = document.getElementById("toggle-csv-btn");
+    const csvPanel = document.getElementById("csv-panel");
+    toggleCsvBtn.addEventListener("click", () => {
+      const isOpen = csvPanel.classList.toggle("open");
+      toggleCsvBtn.setAttribute("aria-expanded", String(isOpen));
+      toggleCsvBtn.textContent = isOpen ? "收合 CSV" : "匯入 CSV";
+    });
+
+    // 放大彈窗控制
+    const zoomModal = document.getElementById("zoom-modal");
+    const zoomTitle = document.getElementById("zoom-title");
+    const zoomImg = document.getElementById("zoom-img");
+    const closeZoomBtn = document.getElementById("close-zoom-btn");
+
+    function openZoom(titleText, imgSrc) {
+      zoomTitle.textContent = titleText;
+      zoomImg.src = imgSrc;
+      zoomImg.alt = `${titleText} QR Code`;
+      zoomModal.classList.add("open");
+    }
+
+    function closeZoom() {
+      zoomModal.classList.remove("open");
+      zoomImg.src = "";
+    }
+
+    closeZoomBtn.addEventListener("click", closeZoom);
+    zoomModal.addEventListener("click", (e) => {
+      if (e.target === zoomModal) closeZoom();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && zoomModal.classList.contains("open")) {
+        closeZoom();
+      }
+    });
 
     function parseCsv(text) {
       const cleanText = text.replace(/^\uFEFF/, "").trim();
@@ -180,11 +305,13 @@
           ? (exam.qr_img.startsWith("./") ? exam.qr_img : `./${exam.qr_img.replace(/^\/+/, "")}`)
           : buildQrImagePath(teacherId, exam.exam_id, exam.course_id);
 
+        const displayTitle = `${exam.course_id ? exam.course_id + " - " : ""}${exam.exam_title || exam.exam_id}`;
+
         const card = document.createElement("div");
         card.className = "qr-card";
 
         const title = document.createElement("p");
-        title.textContent = `${exam.course_id ? exam.course_id + " - " : ""}${exam.exam_title || exam.exam_id}`;
+        title.textContent = displayTitle;
 
         const img = document.createElement("img");
         img.src = imgSrc;
@@ -198,12 +325,19 @@
         fallback.style.color = "#b91c1c";
         fallback.textContent = `找不到圖片：${imgSrc}`;
 
+        const zoomBtn = document.createElement("button");
+        zoomBtn.type = "button";
+        zoomBtn.className = "btn-zoom";
+        zoomBtn.textContent = "螢幕放大";
+        zoomBtn.addEventListener("click", () => openZoom(displayTitle, imgSrc));
+
         img.addEventListener("error", () => {
           img.style.display = "none";
+          zoomBtn.style.display = "none";
           fallback.style.display = "block";
         });
 
-        card.append(title, img, fallback);
+        card.append(title, img, fallback, zoomBtn);
         container.appendChild(card);
       });
     }
