@@ -1,11 +1,556 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>對比劑注射教學影片</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>教師測驗 QR Code 入口</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --open-bg: #dcfce7;
+      --open-text: #166534;
+      --closed-bg: #fee2e2;
+      --closed-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 28px 16px;
+    }
+    .container { width: 100%; max-width: 1020px; margin: 0 auto; }
+
+    /* 登入畫面 */
+    .login-box {
+      max-width: 440px;
+      margin: 48px auto 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 28px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      text-align: center;
+    }
+    .login-box h1 { font-size: 1.45rem; margin-bottom: 8px; }
+    .login-box p { color: var(--muted); font-size: 0.92rem; margin-bottom: 22px; }
+
+    .input-group { text-align: left; margin-bottom: 14px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; }
+    input[type="text"], input[type="file"], select {
+      width: 100%;
+      padding: 11px 13px;
+      font-size: 0.98rem;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      outline: none;
+      background: #fff;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--primary); }
+
+    button {
+      padding: 11px 18px;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover { background: #f8fafc; }
+
+    .error-msg {
+      color: var(--closed-text);
+      background: var(--closed-bg);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .import-box {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px dashed var(--border);
+      text-align: left;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    #csv-status { margin-top: 6px; color: var(--open-text); font-weight: 600; }
+
+    /* 教師主畫面 */
+    #dashboard { display: none; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    .topbar h2 { font-size: 1.25rem; }
+    .topbar .sub { color: var(--muted); font-size: 0.88rem; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .toolbar input { flex: 1; min-width: 220px; }
+    .toolbar select { width: auto; min-width: 140px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .status-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .status-open { background: var(--open-bg); color: var(--open-text); }
+    .status-closed { background: var(--closed-bg); color: var(--closed-text); }
+
+    .card h3 { font-size: 1.15rem; margin-bottom: 4px; }
+    .card .meta { font-size: 0.85rem; color: var(--muted); margin-bottom: 14px; }
+
+    .qr-box {
+      padding: 12px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 14px;
+      min-height: 166px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .locked-box {
+      width: 166px;
+      height: 166px;
+      background: #f8fafc;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .card-actions {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+    .card-actions button { flex: 1; font-size: 0.88rem; padding: 9px 10px; }
+
+    .empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 20px;
+    }
+
+    /* 全螢幕投影 Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.94);
+      z-index: 999;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal.active { display: flex; }
+    .modal-content {
+      background: #fff;
+      border-radius: 20px;
+      padding: 36px 28px;
+      text-align: center;
+      max-width: 520px;
+      width: 100%;
+    }
+    .modal-content h2 { font-size: 1.65rem; margin-bottom: 6px; }
+    .modal-content .meta { color: var(--muted); font-size: 1rem; margin-bottom: 18px; }
+    #modal-qr {
+      display: inline-block;
+      padding: 20px;
+      background: #fff;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+    .modal-url {
+      color: var(--primary);
+      font-weight: 600;
+      font-size: 0.95rem;
+      word-break: break-all;
+      margin-bottom: 22px;
+    }
+  </style>
 </head>
-<body style="margin:0;background:#000;display:flex;align-items:center;justify-content:center;min-height:100vh;">
-  <video src="./1129.mp4" controls autoplay muted playsinline preload="metadata" style="width:100%;max-width:960px;"></video>
+<body>
+  <div class="container">
+    <!-- 1. 登入畫面 -->
+    <div id="login-view" class="login-box">
+      <h1>教師測驗 QR Code 登入</h1>
+      <p>刷卡或輸入您的教職員卡號，立即查看名下課程與測驗 QR Code</p>
+
+      <div id="error-msg" class="error-msg"></div>
+
+      <form onsubmit="handleLogin(event)">
+        <div class="input-group">
+          <label for="card-input">教師卡號（支援 USB 讀卡機自動 Enter）</label>
+          <input
+            id="card-input"
+            type="text"
+            placeholder="例如：T1001"
+            autocomplete="off"
+            autofocus
+            required
+          />
+        </div>
+        <button type="submit" class="btn-primary">登入並叫出 QR Code</button>
+      </form>
+
+      <div class="import-box">
+        <div style="margin-bottom: 10px;">
+          內建測試卡號：<strong>T1001</strong>（王大明）、<strong>T1002</strong>（林小華）
+        </div>
+        <label for="csv-files">選填：匯入多份 CSV 表格（teachers / courses / exams）</label>
+        <input id="csv-files" type="file" accept=".csv" multiple onchange="handleCsvUpload(event)" />
+        <div id="csv-status"></div>
+      </div>
+    </div>
+
+    <!-- 2. 教師專屬 QR Code 畫面 -->
+    <div id="dashboard">
+      <div class="topbar">
+        <div>
+          <h2 id="teacher-welcome"></h2>
+          <div class="sub" id="teacher-card-label"></div>
+        </div>
+        <button class="btn-outline" onclick="logout()">登出 / 切換卡號</button>
+      </div>
+
+      <div class="toolbar">
+        <input
+          id="exam-search"
+          type="text"
+          placeholder="搜尋課程名稱或測驗標題..."
+          oninput="filterExams()"
+        />
+        <select id="status-filter" onchange="filterExams()">
+          <option value="all">顯示全部狀態</option>
+          <option value="open">只看已開放</option>
+          <option value="closed">只看尚未開放</option>
+        </select>
+      </div>
+
+      <div id="exam-grid" class="grid"></div>
+    </div>
+  </div>
+
+  <!-- 3. 全螢幕投影視窗 -->
+  <div id="modal" class="modal" onclick="closeModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <h2 id="modal-title"></h2>
+      <p class="meta" id="modal-meta"></p>
+      <div id="modal-qr"></div>
+      <div class="modal-url" id="modal-url"></div>
+      <button class="btn-primary" onclick="closeModal()">關閉投影（ESC）</button>
+    </div>
+  </div>
+
+  <script>
+    // 預設示範資料（正式上線請改由後端 API 或 Google Apps Script 提供）
+    const TEACHER_DATA = {
+      "T1001": {
+        name: "王大明 老師",
+        exams: [
+          {
+            id: "CS101-W05",
+            courseName: "計算機概論",
+            examTitle: "第 5 週課後測驗",
+            timeRange: "開放時間：15:50 - 16:10",
+            isOpen: true,
+            url: "https://example.edu/exam/cs101-w05"
+          },
+          {
+            id: "CS101-SIGN",
+            courseName: "計算機概論",
+            examTitle: "課後簽到表單",
+            timeRange: "開放時間：下課前 5 分鐘",
+            isOpen: true,
+            url: "https://example.edu/sign/cs101"
+          },
+          {
+            id: "CS202-W05",
+            courseName: "資料結構",
+            examTitle: "期中隨堂小考",
+            timeRange: "開放時間：尚未排定",
+            isOpen: false,
+            url: "https://example.edu/exam/cs202-w05"
+          }
+        ]
+      },
+      "T1002": {
+        name: "林小華 老師",
+        exams: [
+          {
+            id: "MA101-W05",
+            courseName: "微積分 (一)",
+            examTitle: "第 5 週隨堂測驗",
+            timeRange: "開放時間：11:50 - 12:10",
+            isOpen: true,
+            url: "https://example.edu/exam/ma101-w05"
+          },
+          {
+            id: "MA201-W05",
+            courseName: "線性代數",
+            examTitle: "矩陣運算小考",
+            timeRange: "開放時間：14:00 - 14:20",
+            isOpen: true,
+            url: "https://example.edu/exam/ma201-w05"
+          }
+        ]
+      }
+    };
+
+    let currentExams = [];
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const cardNo = document.getElementById("card-input").value.trim().toUpperCase();
+      const errorEl = document.getElementById("error-msg");
+      const teacher = TEACHER_DATA[cardNo];
+
+      if (!teacher) {
+        errorEl.textContent = `查無卡號「${cardNo}」，請確認是否刷錯或聯繫測驗中心。`;
+        errorEl.style.display = "block";
+        document.getElementById("card-input").select();
+        return;
+      }
+
+      errorEl.style.display = "none";
+      currentExams = teacher.exams || [];
+
+      document.getElementById("teacher-welcome").textContent = `${teacher.name}，您好`;
+      document.getElementById("teacher-card-label").textContent = `登入卡號：${cardNo} ｜ 共 ${currentExams.length} 筆測驗`;
+
+      document.getElementById("exam-search").value = "";
+      document.getElementById("status-filter").value = "all";
+
+      document.getElementById("login-view").style.display = "none";
+      document.getElementById("dashboard").style.display = "block";
+
+      filterExams();
+    }
+
+    function filterExams() {
+      const keyword = document.getElementById("exam-search").value.trim().toLowerCase();
+      const status = document.getElementById("status-filter").value;
+
+      const filtered = currentExams.filter((exam) => {
+        const matchText =
+          exam.courseName.toLowerCase().includes(keyword) ||
+          exam.examTitle.toLowerCase().includes(keyword);
+        const matchStatus =
+          status === "all" ||
+          (status === "open" && exam.isOpen) ||
+          (status === "closed" && !exam.isOpen);
+        return matchText && matchStatus;
+      });
+
+      renderExams(filtered);
+    }
+
+    function renderExams(exams) {
+      const grid = document.getElementById("exam-grid");
+      grid.innerHTML = "";
+
+      if (exams.length === 0) {
+        grid.innerHTML = `<div class="empty">找不到符合條件的測驗 QR Code。</div>`;
+        return;
+      }
+
+      exams.forEach((exam) => {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        if (exam.isOpen) {
+          const safeUrl = exam.url.replace(/'/g, "\\'");
+          card.innerHTML = `
+            <span class="status-badge status-open">● 中心已開放作答</span>
+            <h3>${exam.courseName}</h3>
+            <div class="meta">${exam.examTitle}<br>${exam.timeRange}</div>
+            <div class="qr-box" id="qr-${exam.id}"></div>
+            <div class="card-actions">
+              <button class="btn-primary" onclick="openModal('${exam.id}')">全螢幕投影</button>
+              <button class="btn-outline" onclick="copyUrl('${safeUrl}')">複製網址</button>
+            </div>
+          `;
+          grid.appendChild(card);
+
+          new QRCode(document.getElementById(`qr-${exam.id}`), {
+            text: exam.url,
+            width: 140,
+            height: 140,
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } else {
+          card.innerHTML = `
+            <span class="status-badge status-closed">● 尚未開放</span>
+            <h3>${exam.courseName}</h3>
+            <div class="meta">${exam.examTitle}<br>${exam.timeRange}</div>
+            <div class="locked-box">
+              <strong>測驗尚未開啟</strong>
+              <span style="margin-top:6px;">請待中心開放後重新登入</span>
+            </div>
+            <button class="btn-outline" style="width:100%;" disabled>暫無法投影</button>
+          `;
+          grid.appendChild(card);
+        }
+      });
+    }
+
+    function openModal(examId) {
+      const exam = currentExams.find((item) => item.id === examId);
+      if (!exam || !exam.isOpen) return;
+
+      document.getElementById("modal-title").textContent = `${exam.courseName} — ${exam.examTitle}`;
+      document.getElementById("modal-meta").textContent = `${exam.timeRange} ｜ 請使用手機掃描作答`;
+      document.getElementById("modal-url").textContent = exam.url;
+
+      const modalQr = document.getElementById("modal-qr");
+      modalQr.innerHTML = "";
+      new QRCode(modalQr, {
+        text: exam.url,
+        width: 280,
+        height: 280,
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      document.getElementById("modal").classList.add("active");
+    }
+
+    function closeModal() {
+      document.getElementById("modal").classList.remove("active");
+    }
+
+    function copyUrl(url) {
+      navigator.clipboard.writeText(url).then(() => {
+        alert("已複製網址：" + url);
+      });
+    }
+
+    function logout() {
+      document.getElementById("dashboard").style.display = "none";
+      document.getElementById("login-view").style.display = "block";
+      const input = document.getElementById("card-input");
+      input.value = "";
+      input.focus();
+    }
+
+    // 多表格 CSV 匯入邏輯
+    function parseCsv(text) {
+      const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(",").map((h) => h.trim());
+      return lines.slice(1).map((line) => {
+        const cols = line.split(",").map((c) => c.trim());
+        return Object.fromEntries(headers.map((h, i) => [h, cols[i] ?? ""]));
+      });
+    }
+
+    async function handleCsvUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      const tables = { teachers: [], courses: [], exams: [] };
+      for (const file of files) {
+        const text = await file.text();
+        const rows = parseCsv(text);
+        const name = file.name.toLowerCase();
+        if (name.includes("teacher")) tables.teachers = rows;
+        else if (name.includes("course")) tables.courses = rows;
+        else if (name.includes("exam")) tables.exams = rows;
+      }
+
+      const examsByCourse = {};
+      for (const e of tables.exams) {
+        if (!examsByCourse[e.course_id]) examsByCourse[e.course_id] = [];
+        examsByCourse[e.course_id].push({
+          id: e.exam_id,
+          examTitle: e.exam_title,
+          timeRange: e.time_range,
+          isOpen: String(e.is_open).toLowerCase() === "true" || e.is_open === "1",
+          url: e.url
+        });
+      }
+
+      const built = {};
+      for (const t of tables.teachers) {
+        if (t.status && t.status !== "active") continue;
+        built[t.card_no.toUpperCase()] = { name: t.teacher_name, exams: [] };
+      }
+
+      for (const c of tables.courses) {
+        const key = c.card_no.toUpperCase();
+        if (!built[key]) continue;
+        const courseExams = examsByCourse[c.course_id] || [];
+        for (const ex of courseExams) {
+          built[key].exams.push({ ...ex, courseName: c.course_name });
+        }
+      }
+
+      Object.assign(TEACHER_DATA, built);
+      document.getElementById("csv-status").textContent =
+        `已匯入：教師 ${tables.teachers.length} 筆、課程 ${tables.courses.length} 筆、測驗 ${tables.exams.length} 筆`;
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeModal();
+    });
+  </script>
 </body>
 </html>
