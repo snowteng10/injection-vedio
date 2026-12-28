@@ -18,7 +18,7 @@
     }
     .card {
       width: 100%;
-      max-width: 560px;
+      max-width: 580px;
       background: #fff;
       border-radius: 16px;
       box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
@@ -88,7 +88,7 @@
     .exam-item h3 { margin: 0 0 6px; font-size: 18px; }
     .exam-meta { font-size: 13px; color: #475569; margin-bottom: 12px; }
     .exam-item img {
-      max-width: 240px;
+      max-width: 260px;
       width: 100%;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
@@ -101,13 +101,13 @@
       background: #fef3c7;
       padding: 10px;
       border-radius: 8px;
+      line-height: 1.5;
     }
     .hidden { display: none; }
   </style>
 </head>
 <body>
   <div class="card">
-    <!-- 登入區 -->
     <div id="loginView">
       <h1>教師測驗 QR Code 登入</h1>
       <p class="subtitle">刷卡或輸入您的教職員卡號，立即查看名下課程與測驗 QR Code</p>
@@ -115,7 +115,7 @@
       <div id="msgBox" class="alert"></div>
 
       <label for="cardInput">教師卡號（支援 USB 讀卡機自動 Enter）</label>
-      <input id="cardInput" type="text" placeholder="例如：3103 或 T1001" autocomplete="off" autofocus />
+      <input id="cardInput" type="text" placeholder="例如：3103 或 4071" autocomplete="off" autofocus />
       <button id="loginBtn">登入並叫出 QR Code</button>
 
       <hr />
@@ -126,11 +126,10 @@
         <input id="csvFiles" type="file" accept=".csv" multiple />
       </div>
       <div class="hint" style="margin-top:8px;margin-bottom:0;">
-        * 可一次選取 <code>teachers.csv</code>、<code>courses.csv</code>、<code>exams.csv</code>，匯入後會即時覆蓋並自動去除 BOM 與前後空白。
+        * 支援 <code>teachers.csv</code>、<code>courses.csv</code>、<code>exams.csv</code> 覆蓋；自動去除 BOM 與前後空白。
       </div>
     </div>
 
-    <!-- 結果區 -->
     <div id="resultView" class="hidden">
       <h1 id="welcomeTitle">教師課程與 QR Code</h1>
       <p class="subtitle" id="welcomeSub"></p>
@@ -140,33 +139,36 @@
   </div>
 
   <script>
-    // 內建資料範本（可直接修改或新增，qr_image 支援相對路徑、網址或 Base64）
+    // 對應所傳檔案內容的內建資料
     const DEFAULT_DATA = {
       teachers: [
         { teacher_id: '3103', name: '鄧白雪' },
-        { teacher_id: '4071', name: '黃淑婷' },
-        { teacher_id: 'T1001', name: '王大明' },
-        { teacher_id: 'T1002', name: '林小華' }
+        { teacher_id: '4071', name: '黃淑婷' }
       ],
       courses: [
-        { course_id: 'C_ANGIO_POST', teacher_id: '3103', course_name: '血管攝影學後測', date: '2027-01-08' },
-        { course_id: 'C_CT_TEST', teacher_id: '4071', course_name: 'CT TEST', date: '2026-12-28' }
+        {
+          course_id: 'C_20270108_ANGIO_POST',
+          teacher_id: '3103',
+          course_name: '血管攝影學後測',
+          date: '2027-01-08'
+        }
       ],
       exams: [
         {
-          exam_id: 'E_20270108_ANGIO',
-          course_id: 'C_ANGIO_POST',
+          exam_id: 'E_20270108_ANGIO_POST',
+          course_id: 'C_20270108_ANGIO_POST',
           title: '血管攝影學後測',
           date: '2027-01-08',
+          source_file: '2027-01-08_血管攝影學後測.png',
           qr_image: './qr/2027-01-08_血管攝影學後測.png'
         }
       ]
     };
 
     const state = {
-      teachers: [...DEFAULT_DATA.teachers],
-      courses: [...DEFAULT_DATA.courses],
-      exams: [...DEFAULT_DATA.exams]
+      teachers: DEFAULT_DATA.teachers.map(x => ({ ...x })),
+      courses: DEFAULT_DATA.courses.map(x => ({ ...x })),
+      exams: DEFAULT_DATA.exams.map(x => ({ ...x }))
     };
 
     const msgBox = document.getElementById('msgBox');
@@ -179,17 +181,24 @@
       return String(val ?? '').replace(/^\uFEFF/, '').trim();
     }
 
+    function escapeHtml(val) {
+      return norm(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     function showMsg(text, isSuccess = false) {
       msgBox.textContent = text;
       msgBox.className = 'alert show' + (isSuccess ? ' info' : '');
     }
 
     function renderHint() {
-      const preview = state.teachers.slice(0, 6).map(t => `${t.teacher_id}（${t.name}）`).join('、');
-      builtinHint.textContent = `目前載入卡號（${state.teachers.length} 筆）：${preview}`;
+      const list = state.teachers.map(t => `${t.teacher_id}（${t.name}）`).join('、');
+      builtinHint.textContent = `內建／目前卡號（${state.teachers.length} 筆）：${list || '無'}`;
     }
 
-    // 簡易 CSV 解析（自動移除 UTF-8 BOM、處理引號與空白）
     function parseCSV(text) {
       const cleaned = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
       const lines = cleaned.split('\n').filter(line => line.trim() !== '');
@@ -224,7 +233,6 @@
       });
     }
 
-    // 匯入 CSV
     document.getElementById('csvFiles').addEventListener('change', async (e) => {
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
@@ -242,24 +250,39 @@
           })).filter(r => r.teacher_id);
           loaded.push(`teachers(${state.teachers.length})`);
         } else if (name.includes('course') && rows.length) {
-          state.courses = rows;
+          state.courses = rows.map(r => ({
+            course_id: norm(r.course_id || r.id),
+            teacher_id: norm(r.teacher_id || r.card_no),
+            course_name: norm(r.course_name || r.title || r.name),
+            date: norm(r.date)
+          })).filter(r => r.course_id || r.course_name);
           loaded.push(`courses(${state.courses.length})`);
         } else if (name.includes('exam') && rows.length) {
-          state.exams = rows;
+          state.exams = rows.map(r => {
+            const sourceFile = norm(r.source_file || r.filename || '');
+            const qrImage = norm(r.qr_image || r.qr_url || (sourceFile ? `./qr/${sourceFile}` : ''));
+            return {
+              exam_id: norm(r.exam_id || r.id),
+              course_id: norm(r.course_id),
+              title: norm(r.title || r.course_name || sourceFile.replace(/\.[^.]+$/, '')),
+              date: norm(r.date),
+              source_file: sourceFile,
+              qr_image: qrImage
+            };
+          }).filter(r => r.title || r.qr_image);
           loaded.push(`exams(${state.exams.length})`);
         }
       }
 
       renderHint();
       if (loaded.length) {
-        showMsg(`已成功匯入：${loaded.join('、')}`, true);
+        showMsg(`已更新：${loaded.join('、')}`, true);
       } else {
-        showMsg('未偵測到 teachers / courses / exams 關鍵字檔名，請確認檔名。');
+        showMsg('未偵測到 teachers / courses / exams 檔名，請確認檔案名稱。');
       }
       cardInput.focus();
     });
 
-    // 登入查詢
     function handleLogin() {
       const id = norm(cardInput.value);
       if (!id) {
@@ -275,12 +298,15 @@
         return;
       }
 
-      const myCourses = state.courses.filter(c => norm(c.teacher_id).toLowerCase() === norm(teacher.teacher_id).toLowerCase());
-      const myCourseIds = new Set(myCourses.map(c => norm(c.course_id)));
+      const myCourses = state.courses.filter(
+        c => norm(c.teacher_id).toLowerCase() === norm(teacher.teacher_id).toLowerCase()
+      );
+      const myCourseIds = new Set(myCourses.map(c => norm(c.course_id)).filter(Boolean));
       const myExams = state.exams.filter(ex => myCourseIds.has(norm(ex.course_id)));
 
       document.getElementById('welcomeTitle').textContent = `${teacher.name} 老師`;
-      document.getElementById('welcomeSub').textContent = `卡號：${teacher.teacher_id} ｜ 名下測驗：${myExams.length} 份`;
+      document.getElementById('welcomeSub').textContent =
+        `卡號：${teacher.teacher_id} ｜ 名下測驗：${myExams.length} 份`;
 
       const listEl = document.getElementById('examList');
       listEl.innerHTML = '';
@@ -292,10 +318,18 @@
           const item = document.createElement('div');
           item.className = 'exam-item';
           const imgSrc = norm(ex.qr_image);
+          const safeTitle = escapeHtml(ex.title || '未命名測驗');
+          const safeDate = escapeHtml(ex.date || '未指定');
+          const safeCourseId = escapeHtml(ex.course_id || '');
+          const safeSrc = escapeHtml(imgSrc);
+          const safeFile = escapeHtml(ex.source_file || '');
+
           item.innerHTML = `
-            <h3>${norm(ex.title || '未命名測驗')}</h3>
-            <div class="exam-meta">日期：${norm(ex.date || '未指定')} ｜ 課程代碼：${norm(ex.course_id)}</div>
-            ${imgSrc ? `<img src="${imgSrc}" alt="${norm(ex.title)}" onerror="this.outerHTML='<div class=missing-img>找不到圖片：${imgSrc}<br>請確認 qr/ 資料夾與檔名一致，或改填 Base64 Data URL。</div>'" />` : '<div class="missing-img">未設定 qr_image 路徑</div>'}
+            <h3>${safeTitle}</h3>
+            <div class="exam-meta">日期：${safeDate} ｜ 課程代碼：${safeCourseId}${safeFile ? ` ｜ 檔名：${safeFile}` : ''}</div>
+            ${imgSrc
+              ? `<img src="${safeSrc}" alt="${safeTitle}" onerror="this.outerHTML='<div class=missing-img>找不到圖片：${safeSrc}<br>請確認同層有 qr/ 資料夾與對應圖檔，或改填 Base64。</div>'" />`
+              : '<div class="missing-img">未設定 qr_image</div>'}
           `;
           listEl.appendChild(item);
         });
