@@ -302,18 +302,18 @@
       listEl.innerHTML = '';
 
       if (!myExams.length) {
-        listEl.innerHTML = '<div class="exam-item"><div class="exam-meta">目前尚無對應的測驗 QR Code 資料。</div></div>';
-      } else {
-        myExams.forEach(ex => {
-          const item = document.createElement('div');
-          item.className = 'exam-item';
-          const imgSrc = norm(ex.qr_image);
-          const safeTitle = escapeHtml(ex.title || '未命名測驗');
-          const safeDate = escapeHtml(ex.date || '未指定');
-          const safeCourseId = escapeHtml(ex.course_id || '');
-          const safeSrc = escapeHtml(imgSrc);
-          const safeFile = escapeHtml(ex.source_file || '');
-
+  const courseIdsText = myCourseIds.size ? Array.from(myCourseIds).join(', ') : '無';
+  const examCourseIdsText = Array.from(new Set(state.exams.map(e => norm(e.course_id)).filter(Boolean))).join(', ') || '無';
+  listEl.innerHTML = `
+    <div class="exam-item">
+      <div class="exam-meta">目前尚無對應的測驗 QR Code 資料。</div>
+      <div class="hint" style="margin:8px 0 0;">
+        教師對應到的 courses.course_id：${escapeHtml(courseIdsText)}<br>
+        exams 現有的 course_id：${escapeHtml(examCourseIdsText)}
+      </div>
+    </div>
+  `;
+}
           item.innerHTML = `
             <h3>${safeTitle}</h3>
             <div class="exam-meta">日期：${safeDate} ｜ 課程代碼：${safeCourseId}${safeFile ? ` ｜ 檔名：${safeFile}` : ''}</div>
