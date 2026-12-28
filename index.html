@@ -24,7 +24,7 @@
       box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
       padding: 28px 24px;
     }
-    h1 { margin: 0 0 8px; text-align: center; font-size: 24px; }
+    h1 { margin: 0 0 18px; text-align: center; font-size: 24px; }
     .subtitle { margin: 0 0 20px; text-align: center; color: #64748b; font-size: 14px; line-height: 1.5; }
     .alert {
       display: none;
@@ -110,11 +110,10 @@
   <div class="card">
     <div id="loginView">
       <h1>教師測驗 QR Code 登入</h1>
-      <p class="subtitle">刷卡或輸入您的教職員卡號，立即查看名下課程與測驗 QR Code</p>
 
       <div id="msgBox" class="alert"></div>
 
-      <label for="cardInput">教師卡號（支援 USB 讀卡機自動 Enter）</label>
+      <label for="cardInput">教師卡號</label>
       <input id="cardInput" type="text" placeholder="例如：3103 或 4071" autocomplete="off" autofocus />
       <button id="loginBtn">登入並叫出 QR Code</button>
 
@@ -138,7 +137,6 @@
   </div>
 
   <script>
-    // 對應所傳檔案內容的內建資料
     const DEFAULT_DATA = {
       teachers: [
         { teacher_id: '3103', name: '鄧白雪' },
