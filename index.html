@@ -114,6 +114,7 @@
     .toolbar {
       display: flex;
       justify-content: flex-end;
+      gap: 10px;
       margin-top: 14px;
     }
 
@@ -287,17 +288,18 @@
     </form>
 
     <div class="toolbar">
+      <button type="button" id="reload-csv-btn" class="btn-ghost">重新載入 CSV</button>
       <button type="button" id="toggle-csv-btn" class="btn-ghost" aria-expanded="false" aria-controls="csv-panel">
         匯入 CSV
       </button>
     </div>
 
     <div id="csv-panel" class="import-box">
-      <label for="csv-input">選填：匯入多份 CSV 表格 (teachers / courses / exams)</label>
+      <label for="csv-input">選填：手動覆蓋匯入多份 CSV 表格 (teachers / courses / exams)</label>
       <input id="csv-input" type="file" accept=".csv,text/csv" multiple />
     </div>
 
-    <div id="status">請輸入或刷卡登入教師卡號。</div>
+    <div id="status">正在載入名單資料...</div>
     <div id="qr-list"></div>
   </main>
 
@@ -311,7 +313,14 @@
   </div>
 
   <script>
-    // 預設資料（可被匯入的 CSV 覆蓋）
+    // 自動載入的 CSV 路徑設定（若放在其他資料夾可調整這裡）
+    const CSV_SOURCES = {
+      teachers: "./teachers.csv",
+      courses: "./courses.csv",
+      exams: "./exams.csv",
+    };
+
+    // 預設資料（作為尚未建立 CSV 或離線/本機開檔時的備援）
     let store = {
       teachers: {
         T1001: "王大明",
@@ -380,11 +389,76 @@
       });
     }
 
+    function applyRowsToStore(type, rows, targetStore) {
+      if (!rows.length) return;
+      if (type === "teachers") {
+        const nextTeachers = {};
+        rows.forEach((r) => {
+          if (r.teacher_id) nextTeachers[r.teacher_id.trim().toUpperCase()] = r.name || "";
+        });
+        if (Object.keys(nextTeachers).length) targetStore.teachers = nextTeachers;
+      } else if (type === "courses") {
+        targetStore.courses = rows;
+      } else if (type === "exams") {
+        targetStore.exams = rows;
+      }
+    }
+
+    async function fetchSingleCsv(url) {
+      const sep = url.includes("?") ? "&" : "?";
+      const res = await fetch(`${url}${sep}t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const text = await res.text();
+      return parseCsv(text);
+    }
+
+    async function autoLoadCsvs() {
+      const statusEl = document.getElementById("status");
+      const loadedTypes = [];
+
+      // 若以 file:// 本機開檔，瀏覽器常限制 fetch 讀取本機檔案
+      if (window.location.protocol === "file:") {
+        statusEl.textContent = "目前以本機檔案開啟，請使用「匯入 CSV」選檔或透過網頁伺服器開啟以自動載入 CSV。";
+        return;
+      }
+
+      for (const [type, url] of Object.entries(CSV_SOURCES)) {
+        try {
+          const rows = await fetchSingleCsv(url);
+          applyRowsToStore(type, rows, store);
+          loadedTypes.push(`${type}.csv`);
+        } catch (_err) {
+          // 單一檔案不存在或失敗時保留預設資料，不中斷其他檔案
+        }
+      }
+
+      if (loadedTypes.length) {
+        statusEl.textContent = `已自動載入：${loadedTypes.join("、")}。請輸入或刷卡登入教師卡號。`;
+      } else {
+        statusEl.textContent = "未偵測到外部 CSV，目前使用內建資料。請輸入或刷卡登入教師卡號。";
+      }
+    }
+
+    document.getElementById("reload-csv-btn").addEventListener("click", async () => {
+      document.getElementById("status").textContent = "正在重新載入 CSV...";
+      await autoLoadCsvs();
+      const currentId = document.getElementById("teacher-id").value.trim().toUpperCase();
+      if (currentId) {
+        document.getElementById("login-form").requestSubmit();
+      }
+    });
+
     document.getElementById("csv-input").addEventListener("change", async (e) => {
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
 
-      const nextStore = { teachers: {}, courses: [], exams: [] };
+      const nextStore = {
+        teachers: { ...store.teachers },
+        courses: [...store.courses],
+        exams: [...store.exams],
+      };
       const loadedNames = [];
 
       for (const file of files) {
@@ -394,21 +468,16 @@
         loadedNames.push(file.name);
 
         if (name.includes("teacher")) {
-          rows.forEach((r) => {
-            if (r.teacher_id) nextStore.teachers[r.teacher_id.trim().toUpperCase()] = r.name || "";
-          });
+          applyRowsToStore("teachers", rows, nextStore);
         } else if (name.includes("course")) {
-          nextStore.courses = rows;
+          applyRowsToStore("courses", rows, nextStore);
         } else if (name.includes("exam")) {
-          nextStore.exams = rows;
+          applyRowsToStore("exams", rows, nextStore);
         }
       }
 
-      if (Object.keys(nextStore.teachers).length) store.teachers = nextStore.teachers;
-      if (nextStore.courses.length) store.courses = nextStore.courses;
-      if (nextStore.exams.length) store.exams = nextStore.exams;
-
-      document.getElementById("status").textContent = `已匯入：${loadedNames.join("、")}`;
+      store = nextStore;
+      document.getElementById("status").textContent = `已手動匯入覆蓋：${loadedNames.join("、")}`;
     });
 
     function buildQrImagePath(teacherId, examId, courseId = "", ext = "png") {
@@ -495,6 +564,9 @@
       statusEl.textContent = `已登入：${teacherId}${teacherName ? `（${teacherName}）` : ""}，共 ${matchedExams.length} 份測驗。`;
       renderExamQrImages("qr-list", teacherId, matchedExams);
     });
+
+    // 頁面載入後自動嘗試讀取 CSV
+    autoLoadCsvs();
   </script>
 </body>
 </html>
