@@ -1,59 +1,56 @@
-/**
- * 依卡號與測驗編號拼出 qrcodes/ 資料夾圖片路徑
- * 預設檔名格式：qrcodes/T1001_E01.png（若有 courseId 可改為 T1001_C101_E01.png）
- */
-function buildQrImagePath(teacherId, examId, courseId = "", ext = "png") {
-  const clean = (val) =>
-    String(val ?? "")
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9_-]/g, "");
+<div id="qr-list"></div>
 
-  const t = clean(teacherId);
-  const c = clean(courseId);
-  const e = clean(examId);
-  const fileExt = String(ext || "png").replace(/^\./, "").toLowerCase();
+<script>
+  function buildQrImagePath(teacherId, examId, courseId = "", ext = "png") {
+    const clean = (val) =>
+      String(val ?? "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, "");
 
-  const parts = c ? [t, c, e] : [t, e];
-  return `./qrcodes/${parts.filter(Boolean).join("_")}.${fileExt}`;
-}
+    const t = clean(teacherId);
+    const c = clean(courseId);
+    const e = clean(examId);
+    const fileExt = String(ext || "png").replace(/^\./, "").toLowerCase();
 
-/**
- * 將某位教師的測驗清單渲染到容器（不重新產生 QR Code，直接顯示圖片）
- */
-function renderExamQrImages(containerId, teacherId, exams) {
-  const container = document.getElementById(containerId);
-  if (!container) return;
+    const parts = c ? [t, c, e] : [t, e];
+    return `./qrcodes/${parts.filter(Boolean).join("_")}.${fileExt}`;
+  }
 
-  container.innerHTML = "";
+  function renderExamQrImages(containerId, teacherId, exams) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
 
-  exams.forEach((exam) => {
-    const imgSrc = buildQrImagePath(teacherId, exam.exam_id, exam.course_id);
+    container.innerHTML = "";
 
-    const card = document.createElement("div");
-    card.className = "qr-card";
+    exams.forEach((exam) => {
+      const imgSrc = buildQrImagePath(teacherId, exam.exam_id, exam.course_id);
 
-    const title = document.createElement("p");
-    title.textContent = `${exam.course_id ? exam.course_id + " - " : ""}${exam.exam_title || exam.exam_id}`;
+      const card = document.createElement("div");
+      card.className = "qr-card";
 
-    const img = document.createElement("img");
-    img.src = imgSrc;
-    img.alt = `${teacherId} ${exam.exam_id} QR Code`;
-    img.loading = "lazy";
-    img.style.width = "200px";
-    img.style.height = "200px";
+      const title = document.createElement("p");
+      title.textContent = `${exam.course_id ? exam.course_id + " - " : ""}${exam.exam_title || exam.exam_id}`;
 
-    const fallback = document.createElement("small");
-    fallback.style.display = "none";
-    fallback.style.color = "#b91c1c";
-    fallback.textContent = `找不到圖片：${imgSrc}`;
+      const img = document.createElement("img");
+      img.src = imgSrc;
+      img.alt = `${teacherId} ${exam.exam_id} QR Code`;
+      img.loading = "lazy";
+      img.style.width = "200px";
+      img.style.height = "200px";
 
-    img.addEventListener("error", () => {
-      img.style.display = "none";
-      fallback.style.display = "block";
+      const fallback = document.createElement("small");
+      fallback.style.display = "none";
+      fallback.style.color = "#b91c1c";
+      fallback.textContent = `找不到圖片：${imgSrc}`;
+
+      img.addEventListener("error", () => {
+        img.style.display = "none";
+        fallback.style.display = "block";
+      });
+
+      card.append(title, img, fallback);
+      container.appendChild(card);
     });
-
-    card.append(title, img, fallback);
-    container.appendChild(card);
-  });
-}
+  }
+</script>
